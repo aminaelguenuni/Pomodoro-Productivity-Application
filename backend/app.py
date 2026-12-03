@@ -1,0 +1,116 @@
+"""FocusFlow – user accounts API (Flask + SQLite).  Step 1: login.
+
+Run:  pip install -r requirements.txt && python app.py
+Then open http://localhost:5000
+"""
+import os
+import re
+import sqlite3
+from functools import wraps
+from pathlib import Path
+
+from flask import Flask, g, jsonify, redirect, request, send_from_directory, session
+from werkzeug.security import check_password_hash
+
+BASE = Path(__file__).resolve().parent
+FRONTEND = BASE.parent / "frontend"
+DB_PATH = BASE / "focusflow.db"
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+app = Flask(__name__, static_folder=None)
+app.config.update(
+    SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-change-me"),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+)
+
+
+# ---------- database ----------
+def db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DB_PATH)
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(_):
+    conn = g.pop("db", None)
+    if conn:
+        conn.close()
+
+
+def init_db():
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                full_name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            """
+        )
+
+
+# ---------- helpers ----------
+def public_user(row):
+    return {"id": row["id"], "full_name": row["full_name"], "email": row["email"], "created_at": row["created_at"]}
+
+
+def error(message, status=400):
+    return jsonify(error=message), status
+
+
+def login_required(fn):
+    @wraps(fn)
+    def wrapper(*a, **kw):
+        uid = session.get("user_id")
+        user = db().execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone() if uid else None
+        if not user:
+            session.clear()
+            return error("Please log in.", 401)
+        g.user = user
+        return fn(*a, **kw)
+
+    return wrapper
+
+
+# ---------- login ----------
+@app.post("/api/login")
+def login():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    if not EMAIL_RE.match(email):
+        return error("Enter a valid email address.")
+    user = db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    if not user or not check_password_hash(user["password_hash"], password):
+        return error("Email or password is incorrect.", 401)
+    session.clear()
+    session["user_id"] = user["id"]
+    return jsonify(user=public_user(user))
+
+
+@app.get("/api/me")
+@login_required
+def me():
+    return jsonify(user=public_user(g.user))
+
+
+# ---------- serve the frontend ----------
+@app.get("/")
+def index():
+    return redirect("/login.html")
+
+
+@app.get("/<path:filename>")
+def static_files(filename):
+    return send_from_directory(FRONTEND, filename)
+
+
+if __name__ == "__main__":
+    init_db()
+    app.run(debug=True)

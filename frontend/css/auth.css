@@ -1,0 +1,33 @@
+/* Login / Register / Forgot password – split layout */
+.auth { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+
+.hero { position: relative; overflow: hidden; background: var(--mint); padding: 2rem 2.5rem; display: flex; flex-direction: column; }
+.brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: .95rem; position: relative; z-index: 1; }
+.brand img { width: 24px; height: 24px; }
+.hero-body { margin: auto 0; position: relative; z-index: 1; }
+.hero-icon { width: 150px; height: 150px; display: block; margin-bottom: .5rem; }
+.tagline { font-size: .62rem; font-weight: 800; letter-spacing: .14em; color: var(--green); margin: 0 0 .7rem; }
+.hero h2 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); line-height: 1.12; font-weight: 800; margin: 0; max-width: 11em; letter-spacing: -.01em; }
+.rings {
+  position: absolute; right: -14%; bottom: -22%; width: 70%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, var(--mint) 0 16%, var(--mint-deep) 16% 30%, var(--mint) 30% 42%, var(--mint-deep) 42% 70%, transparent 70%);
+}
+
+.panel { display: flex; flex-direction: column; justify-content: center; padding: 3rem 4rem; }
+.panel-inner { width: 100%; max-width: 21rem; margin: 0 auto; }
+.panel h1 { color: var(--green); font-size: 1.7rem; font-weight: 800; margin: 0 0 1.2rem; }
+.panel .lead { font-size: 1.1rem; font-weight: 700; line-height: 1.25; margin: 0 0 .5rem; }
+.panel .sub { font-size: .8rem; margin: 0 0 1.5rem; max-width: 15rem; }
+.row-end { text-align: right; margin: -.6rem 0 1.4rem; font-size: .8rem; }
+.switch { margin: 1.4rem 0 0; font-size: .85rem; }
+
+@media (max-width: 860px) {
+  .auth { grid-template-columns: 1fr; }
+  .hero { padding: 1.5rem; }
+  .hero-body { margin: 1.2rem 0 1.5rem; display: flex; align-items: center; gap: 1rem; }
+  .hero-icon { width: 72px; height: 72px; margin: 0; flex: none; }
+  .hero h2 { font-size: 1.2rem; }
+  .tagline { display: none; }
+  .rings { display: none; }
+  .panel { padding: 2rem 1.5rem 3rem; }
+}

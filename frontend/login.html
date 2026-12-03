@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/auth.css"><title>Log in – FocusFlow</title></head>
+<body><main class="auth">
+    <aside class="hero" aria-hidden="true">
+      <div class="brand"><img src="assets/logo-mark.svg" alt="">FocusFlow</div>
+      <div class="hero-body">
+        <img class="hero-icon" src="assets/hero-icon.svg" alt="">
+        <div><p class="tagline">ONE TASK. ONE TIMER. REAL PROGRESS.</p>
+        <h2>Your day feels better when your attention has a home.</h2></div>
+      </div>
+      <div class="rings"></div>
+    </aside>
+    <section class="panel"><div class="panel-inner">
+      <h1>Welcome back</h1>
+      <form id="login-form" novalidate>
+        <label class="field"><span>Email address</span><input type="email" name="email" placeholder="Email" autocomplete="email" required></label>
+        <label class="field"><span>Password</span><input type="password" name="password" placeholder="Password" autocomplete="current-password" required></label>
+        <p class="row-end"><a href="forgot-password.html">Forgot password?</a></p>
+        <p class="form-msg" id="msg" role="alert"></p>
+        <button class="btn" type="submit">Log in</button>
+      </form>
+      <p class="switch">New to FocusFlow? <a href="register.html">Create an account</a></p>
+    </div></section>
+</main>
+<script src="js/api.js"></script><script src="js/login.js"></script></body></html>
