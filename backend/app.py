@@ -8,6 +8,8 @@ import re
 import sqlite3
 from functools import wraps
 from pathlib import Path
+import resend
+from dotenv import load_dotenv
 
 from flask import Flask, g, jsonify, redirect, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash   # was: check_password_hash only
@@ -17,6 +19,12 @@ from datetime import datetime, timedelta, timezone   # was: datetime, timezone
 BASE = Path(__file__).resolve().parent
 FRONTEND = BASE.parent / "frontend"
 DB_PATH = BASE / "focusflow.db"
+
+# Load environment variables
+load_dotenv(BASE / ".env")
+
+# Configure Resend
+resend.api_key = os.environ.get("RESEND_API_KEY")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 app = Flask(__name__, static_folder=None)
@@ -139,24 +147,78 @@ def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+
 @app.post("/api/forgot-password")
 def forgot_password():
     email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
+
     if not EMAIL_RE.match(email):
         return error("Enter a valid email address.")
-    user = db().execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+
+    user = db().execute(
+        "SELECT id FROM users WHERE email = ?", (email,)
+    ).fetchone()
+
     if user:
         token = secrets.token_urlsafe(32)
-        db().execute(
-            "INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)",
-            (user["id"], hash_token(token), (now() + timedelta(hours=1)).isoformat()),
+
+        cur = db().execute(
+            """
+            INSERT INTO password_resets
+            (user_id, token_hash, expires_at)
+            VALUES (?, ?, ?)
+            """,
+            (
+                user["id"],
+                hash_token(token),
+                (now() + timedelta(hours=1)).isoformat()
+            )
         )
         db().commit()
+
         link = f"{request.host_url}reset-password.html?token={token}"
-        # No mail server yet: the link is printed to the server console for development.
-        print(f"\n[FocusFlow] Password reset link for {email}:\n  {link}\n", flush=True)
-    # Same response whether or not the account exists, so emails can't be probed.
-    return jsonify(ok=True)
+
+        try:
+            resend.Emails.send({
+                "from": "FocusFlow <onboarding@resend.dev>",
+                "to": [email],
+                "subject": "Reset your FocusFlow password",
+                "html": f"""
+                    <div style="font-family: Arial, sans-serif; max-width: 550px; margin: auto;">
+                        <h2 style="color: #207461;">FocusFlow</h2>
+                        <h3>Reset your password</h3>
+                        <p>We received a request to reset your FocusFlow password.</p>
+                        <p>Click the button below to choose a new password.</p>
+                        <a href="{link}"
+                           style="display: inline-block; background: #207461;
+                           color: white; padding: 12px 22px;
+                           text-decoration: none; border-radius: 5px;">
+                            Reset Password
+                        </a>
+                        <p>This link expires in one hour and can only be used once.</p>
+                        <p>If you did not request this, you can ignore this email.</p>
+                    </div>
+                """,
+                "text": f"Reset your FocusFlow password using this link: {link}. It expires in one hour."
+            })
+
+        except Exception:
+            app.logger.exception("Failed to send password reset email")
+
+            # Remove the unused token if email delivery fails
+            db().execute(
+                "DELETE FROM password_resets WHERE id = ?",
+                (cur.lastrowid,)
+            )
+            db().commit()
+
+            return error("Unable to send the reset email. Please try again.", 503)
+
+    return jsonify(
+        ok=True,
+        message="If that email has an account, a reset link has been sent."
+    )
+
 
 
 @app.post("/api/reset-password")
