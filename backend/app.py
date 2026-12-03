@@ -10,7 +10,8 @@ from functools import wraps
 from pathlib import Path
 
 from flask import Flask, g, jsonify, redirect, request, send_from_directory, session
-from werkzeug.security import check_password_hash
+from datetime import datetime, timezone
+from werkzeug.security import check_password_hash, generate_password_hash   # was: check_password_hash only
 
 BASE = Path(__file__).resolve().parent
 FRONTEND = BASE.parent / "frontend"
@@ -56,6 +57,8 @@ def init_db():
 
 
 # ---------- helpers ----------
+def now():
+    return datetime.now(timezone.utc)
 def public_user(row):
     return {"id": row["id"], "full_name": row["full_name"], "email": row["email"], "created_at": row["created_at"]}
 
@@ -77,7 +80,31 @@ def login_required(fn):
 
     return wrapper
 
-
+# ---------- register ----------
+@app.post("/api/register")
+def register():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("full_name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    if not name:
+        return error("Enter your full name.")
+    if not EMAIL_RE.match(email):
+        return error("Enter a valid email address.")
+    if len(password) < 8:
+        return error("Password must be at least 8 characters.")
+    try:
+        cur = db().execute(
+            "INSERT INTO users (full_name, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
+            (name, email, generate_password_hash(password), now().isoformat()),
+        )
+        db().commit()
+    except sqlite3.IntegrityError:
+        return error("An account with that email already exists. Try signing in.", 409)
+    session.clear()
+    session["user_id"] = cur.lastrowid
+    user = db().execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return jsonify(user=public_user(user)), 201
 # ---------- login ----------
 @app.post("/api/login")
 def login():
