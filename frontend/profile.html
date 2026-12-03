@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Profile - FocusFlow</title>
+
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/profile.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+    <main class="profile-layout">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+
+            <h1 class="logo">FocusFlow</h1>
+
+            <nav class="sidebar-nav">
+                <a href="#" class="nav-link">Timer</a>
+                <a href="#" class="nav-link">Tasks</a>
+                <a href="#" class="nav-link">Dashboard</a>
+                <a href="#" class="nav-link">Settings</a>
+                <a href="#" class="nav-link" id="sidebar-logout">Logout</a>
+            </nav>
+
+        </aside>
+
+        <!-- Profile Content -->
+        <section class="profile-content">
+
+            <div class="profile-container">
+
+                <p class="section-label">Your account</p>
+
+                <h2 class="page-title">Profile</h2>
+
+                <!-- User Information -->
+                <div class="user-info">
+
+                    <div class="avatar" id="user-avatar">AM</div>
+
+                    <div class="user-details">
+                        <h3 id="display-name">Loading...</h3>
+                        <p id="member-since">Member since today</p>
+                    </div>
+
+                </div>
+
+                <!-- Profile Form -->
+                <form id="profile-form">
+
+                    <div class="form-group">
+                        <label for="full-name">Full name</label>
+
+                        <input
+                            type="text"
+                            id="full-name"
+                            name="full_name"
+                            placeholder="Full name"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="email">Email address</label>
+
+                        <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            placeholder="Email"
+                            required
+                        >
+                    </div>
+
+                    <p id="profile-message" role="status"></p>
+
+                    <button type="submit" class="save-button">
+                        Save Profile
+                    </button>
+
+                </form>
+
+                <!-- Logout -->
+                <div class="logout-section">
+
+                    <button type="button" id="logout-button" class="logout-button">
+                        Log out
+                    </button>
+
+                    <button
+                        type="button"
+                        id="logout-icon"
+                        class="logout-icon"
+                        aria-label="Log out"
+                    >
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="26"
+                            height="26"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M10 17l5-5-5-5"/>
+                            <path d="M15 12H3"/>
+                            <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>
+                        </svg>
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/profile.js"></script>
+
+</body>
+</html>
