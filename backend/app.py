@@ -174,6 +174,60 @@ def reset_password():
     db().execute("UPDATE password_resets SET used = 1 WHERE id = ?", (row["id"],))
     db().commit()
     return jsonify(ok=True)
+
+# ---------- update profile ----------
+
+@app.put("/api/profile")
+def update_profile():
+
+    user_id = session.get("user_id")
+
+    if not user_id:
+        return error("Please log in first.", 401)
+
+    data = request.get_json(silent=True) or {}
+
+    full_name = (data.get("full_name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+
+    if not full_name:
+        return error("Full name is required.")
+
+    if not EMAIL_RE.match(email):
+        return error("Enter a valid email address.")
+
+    try:
+        db().execute(
+            """
+            UPDATE users
+            SET full_name = ?, email = ?
+            WHERE id = ?
+            """,
+            (full_name, email, user_id)
+        )
+
+        db().commit()
+
+    except sqlite3.IntegrityError:
+        return error("This email address is already in use.", 409)
+
+    user = db().execute(
+        "SELECT * FROM users WHERE id = ?",
+        (user_id,)
+    ).fetchone()
+
+    return jsonify(user=public_user(user))
+
+
+# ---------- logout ----------
+
+@app.post("/api/logout")
+def logout():
+
+    session.clear()
+
+    return jsonify(ok=True)
+
 # ---------- serve the frontend ----------
 @app.get("/")
 def index():

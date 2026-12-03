@@ -1,0 +1,230 @@
+
+.profile-layout {
+    display: flex;
+    min-height: 100vh;
+    background: #ffffff;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+/* Sidebar */
+.sidebar {
+    width: 235px;
+    flex-shrink: 0;
+    background-color: #207461;
+    color: white;
+    padding: 20px 12px;
+}
+
+.logo {
+    font-size: 34px;
+    font-weight: 800;
+    margin: 0 0 10px;
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.nav-link {
+    color: white;
+    text-decoration: none;
+    font-size: 20px;
+    font-weight: 500;
+    padding: 7px 0;
+    transition: opacity 0.2s;
+}
+
+.nav-link:hover {
+    opacity: 0.75;
+}
+
+/* Main Content */
+.profile-content {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 32px 40px;
+}
+
+.profile-container {
+    width: 100%;
+    max-width: 440px;
+}
+
+.section-label {
+    color: #207461;
+    font-size: 21px;
+    font-weight: 800;
+    margin: 0 0 5px;
+}
+
+.page-title {
+    font-size: 26px;
+    font-weight: 500;
+    margin: 0 0 28px;
+}
+
+/* User Information */
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 32px;
+    padding-left: 5px;
+}
+
+.avatar {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background-color: #e1eee9;
+    color: #207461;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.user-details h3 {
+    font-size: 13px;
+    font-weight: 700;
+    margin: 0 0 4px;
+}
+
+.user-details p {
+    font-size: 10px;
+    color: #777777;
+    margin: 0;
+}
+
+/* Form */
+#profile-form {
+    width: 100%;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 15px;
+}
+
+.form-group input {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid #d5d5d5;
+    outline: none;
+    padding: 12px 8px;
+    text-align: center;
+    font-family: inherit;
+    font-size: 12px;
+    background: transparent;
+}
+
+.form-group input:focus {
+    border-bottom: 2px solid #207461;
+}
+
+.form-group input::placeholder {
+    color: #999999;
+    opacity: 1;
+}
+
+#profile-message {
+    font-size: 12px;
+    margin: 8px 0;
+    min-height: 15px;
+    color: #207461;
+}
+
+/* Save Button */
+.save-button {
+    display: block;
+    margin: 40px 0 25px auto;
+    background-color: #207461;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    padding: 10px 17px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.save-button:hover,
+.logout-button:hover {
+    background-color: #185d4e;
+}
+
+/* Logout */
+.logout-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.logout-button {
+    width: 65%;
+    background-color: #207461;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    padding: 11px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.logout-icon {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #111111;
+    display: flex;
+    align-items: center;
+    padding: 5px;
+}
+
+/* Mobile Layout */
+@media (max-width: 650px) {
+    .profile-layout {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+        padding: 15px;
+    }
+
+    .logo {
+        font-size: 26px;
+    }
+
+    .sidebar-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .nav-link {
+        font-size: 14px;
+    }
+
+    .profile-content {
+        padding: 35px 22px;
+    }
+
+    .profile-container {
+        max-width: 100%;
+    }
+}
