@@ -68,6 +68,19 @@ def init_db():
                 expires_at TEXT NOT NULL,
                 used INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                priority TEXT NOT NULL DEFAULT 'Medium'
+                    CHECK (priority IN ('Low', 'Medium', 'High')),
+                due_date TEXT,
+                completed INTEGER NOT NULL DEFAULT 0
+                    CHECK (completed IN (0, 1)),
+                created_at TEXT NOT NULL
+            );
+
             """
         )
 
