@@ -1,10 +1,9 @@
-<div align="center">
 
-# 🍅 FocusFlow
+
+#  FocusFlow
 
 **A Pomodoro productivity web app with task management and secure user accounts**
 
-</div>
 
 ## Project Summary
 
