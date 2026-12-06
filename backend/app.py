@@ -68,6 +68,19 @@ def init_db():
                 expires_at TEXT NOT NULL,
                 used INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                priority TEXT NOT NULL DEFAULT 'Medium'
+                    CHECK (priority IN ('Low', 'Medium', 'High')),
+                due_date TEXT,
+                completed INTEGER NOT NULL DEFAULT 0
+                    CHECK (completed IN (0, 1)),
+                created_at TEXT NOT NULL
+            );
+
             """
         )
 
@@ -289,6 +302,225 @@ def logout():
     session.clear()
 
     return jsonify(ok=True)
+
+
+# ---------- task management ----------
+
+
+@app.get("/api/tasks")
+@login_required
+def get_tasks():
+    sort = request.args.get("sort", "newest")
+
+    sort_options = {
+        "newest": "created_at DESC",
+        "priority": """
+            CASE priority
+                WHEN 'High' THEN 1
+                WHEN 'Medium' THEN 2
+                WHEN 'Low' THEN 3
+            END, created_at DESC
+        """,
+        "due_date": "due_date IS NULL, due_date ASC",
+        "alphabetical": "title COLLATE NOCASE ASC"
+    }
+
+    order = sort_options.get(sort, sort_options["newest"])
+
+    tasks = db().execute(
+        f"SELECT * FROM tasks WHERE user_id = ? ORDER BY {order}",
+        (g.user["id"],)
+    ).fetchall()
+
+    return jsonify(tasks=[dict(task) for task in tasks])
+
+
+
+
+
+@app.post("/api/tasks")
+@login_required
+def create_task():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return error("Invalid task data.")
+
+    title = data.get("title", "")
+    description = data.get("description", "")
+    priority = data.get("priority", "Medium")
+    due_date = data.get("due_date")
+
+    if not isinstance(title, str) or not title.strip():
+        return error("Task title is required.")
+
+    if len(title.strip()) > 150:
+        return error("Task title cannot exceed 150 characters.")
+
+    if not isinstance(description, str):
+        return error("Invalid description.")
+
+    if priority not in ("Low", "Medium", "High"):
+        return error("Invalid priority.")
+
+    if due_date is not None and due_date != "":
+        try:
+            if not isinstance(due_date, str):
+                raise ValueError()
+
+            parsed_date = datetime.strptime(due_date, "%Y-%m-%d")
+
+            if parsed_date.date().isoformat() != due_date:
+                raise ValueError()
+
+        except ValueError:
+            return error("Invalid due date.")
+
+    cur = db().execute(
+        """INSERT INTO tasks
+        (user_id, title, description, priority, due_date, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)""",
+        (
+            g.user["id"],
+            title.strip(),
+            description.strip(),
+            priority,
+            due_date or None,
+            now().isoformat()
+        )
+    )
+
+    db().commit()
+
+    task = db().execute(
+        "SELECT * FROM tasks WHERE id = ?",
+        (cur.lastrowid,)
+    ).fetchone()
+
+    return jsonify(task=dict(task)), 201
+
+
+
+@app.put("/api/tasks/<int:task_id>")
+@login_required
+def update_task(task_id):
+    task = db().execute(
+        "SELECT * FROM tasks WHERE id = ? AND user_id = ?",
+        (task_id, g.user["id"])
+    ).fetchone()
+
+    if not task:
+        return error("Task not found.", 404)
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return error("Invalid task data.")
+
+    title = data.get("title", task["title"])
+    description = data.get("description", task["description"])
+    priority = data.get("priority", task["priority"])
+    due_date = data.get("due_date", task["due_date"])
+
+    if not isinstance(title, str) or not title.strip():
+        return error("Task title is required.")
+
+    if len(title.strip()) > 150:
+        return error("Task title cannot exceed 150 characters.")
+
+    if not isinstance(description, str):
+        return error("Invalid description.")
+
+    if priority not in ("Low", "Medium", "High"):
+        return error("Invalid priority.")
+
+    if due_date is not None and due_date != "":
+        try:
+            if not isinstance(due_date, str):
+                raise ValueError()
+
+            parsed_date = datetime.strptime(due_date, "%Y-%m-%d")
+
+            if parsed_date.date().isoformat() != due_date:
+                raise ValueError()
+
+        except ValueError:
+            return error("Invalid due date.")
+
+    db().execute(
+        """UPDATE tasks
+        SET title = ?, description = ?, priority = ?, due_date = ?
+        WHERE id = ? AND user_id = ?""",
+        (
+            title.strip(),
+            description.strip(),
+            priority,
+            due_date or None,
+            task_id,
+            g.user["id"]
+        )
+    )
+
+    db().commit()
+
+    updated_task = db().execute(
+        "SELECT * FROM tasks WHERE id = ? AND user_id = ?",
+        (task_id, g.user["id"])
+    ).fetchone()
+
+    return jsonify(task=dict(updated_task))
+
+
+@app.delete("/api/tasks/<int:task_id>")
+@login_required
+def delete_task(task_id):
+    cur = db().execute(
+        "DELETE FROM tasks WHERE id = ? AND user_id = ?",
+        (task_id, g.user["id"])
+    )
+
+    if cur.rowcount == 0:
+        return error("Task not found.", 404)
+
+    db().commit()
+
+    return jsonify(ok=True)
+
+
+@app.patch("/api/tasks/<int:task_id>/complete")
+@login_required
+def complete_task(task_id):
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return error("Invalid task data.")
+
+    completed = data.get("completed")
+
+    if not isinstance(completed, bool):
+        return error("Completion status must be true or false.")
+
+    cur = db().execute(
+        """UPDATE tasks SET completed = ?
+        WHERE id = ? AND user_id = ?""",
+        (int(completed), task_id, g.user["id"])
+    )
+
+    if cur.rowcount == 0:
+        return error("Task not found.", 404)
+
+    db().commit()
+
+    task = db().execute(
+        "SELECT * FROM tasks WHERE id = ? AND user_id = ?",
+        (task_id, g.user["id"])
+    ).fetchone()
+
+    return jsonify(task=dict(task))
+
+
+
+
 
 # ---------- serve the frontend ----------
 
