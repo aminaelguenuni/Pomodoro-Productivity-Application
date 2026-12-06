@@ -523,6 +523,17 @@ def complete_task(task_id):
 
 
 # ---------- serve the frontend ----------
+
+# Productivity Dashboard
+@app.get("/api/dashboard")
+@login_required
+def dashboard():
+    return jsonify({
+        "completed_tasks": [],
+        "focus_sessions": None,
+        "focus_time": None
+    })
+
 @app.get("/")
 def index():
     return redirect("/login.html")
