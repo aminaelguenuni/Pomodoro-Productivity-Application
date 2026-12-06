@@ -1,0 +1,105 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Productivity Dashboard - FocusFlow</title>
+
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+    <main class="dashboard-layout">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+
+            <h1 class="logo">FocusFlow</h1>
+
+            <nav class="sidebar-nav">
+                <a href="#" class="nav-link">Timer</a>
+                <a href="#" class="nav-link">Tasks</a>
+                <a href="dashboard.html" class="nav-link active">Dashboard</a>
+                <a href="#" class="nav-link">Settings</a>
+                <a href="#" class="nav-link" id="sidebar-logout">Logout</a>
+            </nav>
+
+        </aside>
+
+        <!-- Dashboard Content -->
+        <section class="dashboard-content">
+
+            <h2 class="page-title">Productivity Dashboard</h2>
+
+            <p class="page-description">
+                Keep track of your progress and completed tasks.
+            </p>
+
+            <!-- Productivity Statistics -->
+            <div class="stats-container">
+
+                <div class="stat-card">
+                    <h3>Completed Tasks</h3>
+                    <p id="completed-count">0</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Focus Sessions</h3>
+                    <p id="focus-sessions">--</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Total Focus Time</h3>
+                    <p id="focus-time">--</p>
+                </div>
+
+            </div>
+
+            <!-- Completed Tasks -->
+            <div class="completed-section">
+
+                <h2>Completed Tasks</h2>
+
+                <div class="table-container">
+
+                    <table class="tasks-table">
+
+                        <thead>
+                            <tr>
+                                <th>Task Name</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="completed-tasks">
+                            <tr>
+                                <td colspan="2">
+                                    Loading completed tasks...
+                                </td>
+                            </tr>
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <p id="dashboard-message" role="status"></p>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/dashboard.js"></script>
+
+</body>
+</html>

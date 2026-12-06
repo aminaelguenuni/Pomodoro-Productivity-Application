@@ -291,6 +291,17 @@ def logout():
     return jsonify(ok=True)
 
 # ---------- serve the frontend ----------
+
+# Productivity Dashboard
+@app.get("/api/dashboard")
+@login_required
+def dashboard():
+    return jsonify({
+        "completed_tasks": [],
+        "focus_sessions": None,
+        "focus_time": None
+    })
+
 @app.get("/")
 def index():
     return redirect("/login.html")
