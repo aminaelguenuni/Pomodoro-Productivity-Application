@@ -1,0 +1,392 @@
+
+/* Main Layout */
+.tasks-layout {
+    display: flex;
+    min-height: 100vh;
+    background: #f1f4f3;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+/* Sidebar */
+.sidebar {
+    width: 235px;
+    flex-shrink: 0;
+    background-color: #207461;
+    color: white;
+    padding: 20px 12px;
+}
+
+.logo {
+    font-size: 34px;
+    font-weight: 800;
+    margin: 0 0 10px;
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.nav-link {
+    color: white;
+    text-decoration: none;
+    font-size: 20px;
+    font-weight: 500;
+    padding: 7px 0;
+    transition: opacity 0.2s;
+}
+
+.nav-link:hover {
+    opacity: 0.75;
+}
+
+/* Main Content */
+.tasks-content {
+    flex: 1;
+    min-width: 0;
+    padding: 32px 22px;
+}
+
+.tasks-header {
+    margin-bottom: 18px;
+    padding-left: 8px;
+}
+
+.tasks-header h2 {
+    color: #207461;
+    font-size: 28px;
+    font-weight: 800;
+    margin: 0 0 8px;
+}
+
+.tasks-header p {
+    color: #777777;
+    font-size: 14px;
+    margin: 0;
+}
+
+/* Add Task Form */
+.task-form {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: white;
+    padding: 14px;
+    border-radius: 8px;
+}
+
+.task-form input,
+.task-form select {
+    background: #f1f4f3;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    padding: 11px 12px;
+    font-family: inherit;
+    font-size: 12px;
+    color: #222222;
+    min-width: 0;
+}
+
+#task-title {
+    flex: 1;
+    width: 100%;
+}
+
+#task-priority {
+    width: 135px;
+}
+
+#task-due-date {
+    width: 140px;
+}
+
+.task-form input:focus,
+.task-form select:focus {
+    border-color: #207461;
+}
+
+/* Main Buttons */
+#add-task,
+#clear-selection,
+#start-focus {
+    background: #15564a;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    padding: 11px 15px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#add-task:hover,
+#clear-selection:hover,
+#start-focus:hover {
+    background: #185d4e;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Status Messages */
+#task-message {
+    font-size: 13px;
+    color: #b42318;
+    margin: 8px 0;
+}
+
+#task-message:empty {
+    display: none;
+}
+
+#task-message.ok {
+    color: #207461;
+}
+
+/* Focus Selection Bar */
+.focus-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: #e1eee9;
+    border-radius: 7px;
+    padding: 14px 12px;
+    margin-top: 12px;
+    margin-bottom: 18px;
+}
+
+.focus-info {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+}
+
+.focus-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: #15564a;
+    color: white;
+    font-size: 18px;
+}
+
+.focus-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Filters and Sorting */
+.task-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.task-filters {
+    display: flex;
+    gap: 10px;
+}
+
+.filter-btn {
+    background: white;
+    color: #222222;
+    border: 1px solid #777777;
+    border-radius: 5px;
+    padding: 7px 13px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.filter-btn.active {
+    background: #15564a;
+    color: white;
+    border-color: #15564a;
+}
+
+#task-sort {
+    background: white;
+    border: 1px solid #cfd4d2;
+    border-radius: 5px;
+    padding: 7px 10px;
+    font-family: inherit;
+    font-size: 12px;
+}
+
+/* Task List */
+.task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.task-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: white;
+    border-radius: 6px;
+    padding: 10px 13px;
+    min-height: 44px;
+}
+
+.task-name {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: none;
+    padding: 0;
+    text-align: left;
+    font-family: inherit;
+    font-size: 12px;
+    color: #222222;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.task-details {
+    color: #555555;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.task-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Task Action Icons */
+.task-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    padding: 3px;
+    color: #555555;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.task-action svg {
+    width: 16px;
+    height: 16px;
+}
+
+.select-task {
+    background: #e1eee9;
+    color: #207461;
+    width: 25px;
+    height: 25px;
+    border-radius: 5px;
+}
+
+.select-task.selected {
+    background: #15564a;
+    color: white;
+}
+
+.edit-task:hover {
+    color: #207461;
+}
+
+.delete-task:hover {
+    color: #b42318;
+}
+
+/* Completed Tasks */
+.task-row.completed .task-name {
+    text-decoration: line-through;
+    color: #777777;
+}
+
+/* Empty Task List */
+.empty-message {
+    text-align: center;
+    color: #777777;
+    font-size: 13px;
+    padding: 24px;
+}
+
+/* Tablet Layout */
+@media (max-width: 1000px) {
+    .task-form {
+        flex-wrap: wrap;
+    }
+
+    #task-title {
+        flex-basis: 100%;
+    }
+}
+
+/* Mobile Layout */
+@media (max-width: 650px) {
+    .tasks-layout {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+        padding: 15px;
+    }
+
+    .logo {
+        font-size: 26px;
+    }
+
+    .sidebar-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .nav-link {
+        font-size: 14px;
+    }
+
+    .tasks-content {
+        padding: 25px 15px;
+    }
+
+    .task-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #task-title,
+    #task-priority,
+    #task-due-date {
+        width: 100%;
+    }
+
+    .focus-bar {
+        flex-wrap: wrap;
+    }
+
+    .task-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .task-row {
+        flex-wrap: wrap;
+    }
+
+    .task-name {
+        flex-basis: 100%;
+    }
+}

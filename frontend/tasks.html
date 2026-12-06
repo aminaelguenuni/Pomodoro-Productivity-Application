@@ -1,0 +1,137 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Tasks - FocusFlow</title>
+
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/tasks.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+    <main class="tasks-layout">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <h1 class="logo">FocusFlow</h1>
+
+            <nav class="sidebar-nav">
+                <a href="timer.html" class="nav-link">Timer</a>
+                <a href="tasks.html" class="nav-link" aria-current="page">Tasks</a>
+                <a href="dashboard.html" class="nav-link">Dashboard</a>
+                <a href="settings.html" class="nav-link">Settings</a>
+                <a href="#" class="nav-link" id="sidebar-logout">Logout</a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <section class="tasks-content">
+
+            <header class="tasks-header">
+                <h2>Tasks</h2>
+                <p>Create, edit and prioritize your tasks</p>
+            </header>
+
+            <!-- Add Task Form -->
+            <form id="task-form" class="task-form">
+
+                <input
+                    type="text"
+                    id="task-title"
+                    name="title"
+                    placeholder="What do you need to get done?"
+                    aria-label="Task name"
+                    maxlength="150"
+                    required
+                >
+
+                <select id="task-priority" name="priority" aria-label="Task priority">
+                    <option value="High">High Priority</option>
+                    <option value="Medium" selected>Medium Priority</option>
+                    <option value="Low">Low Priority</option>
+                </select>
+
+                <input
+                    type="date"
+                    id="task-due-date"
+                    name="due_date"
+                    aria-label="Due date"
+                >
+
+                <button type="submit" id="add-task">
+                    + Add Task
+                </button>
+
+            </form>
+
+            <p id="task-message" role="status"></p>
+
+            <!-- Selected Tasks -->
+            <div class="focus-bar">
+
+                <div class="focus-info">
+                    <span class="focus-icon" aria-hidden="true">◎</span>
+                    <span id="selected-count">
+                        0 tasks selected for focus
+                    </span>
+                </div>
+
+                <div class="focus-actions">
+                    <button type="button" id="clear-selection">
+                        Clear
+                    </button>
+
+                    <button type="button" id="start-focus" disabled>
+                        ▶ Start Focus Session
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Filters and Sorting -->
+            <div class="task-toolbar">
+
+                <div class="task-filters">
+                    <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">
+                        All
+                    </button>
+
+                    <button type="button" class="filter-btn" data-filter="todo" aria-pressed="false">
+                        To Do
+                    </button>
+
+                    <button type="button" class="filter-btn" data-filter="done" aria-pressed="false">
+                        Done
+                    </button>
+                </div>
+
+                <select id="task-sort" aria-label="Sort tasks">
+                    <option value="newest">Newest</option>
+                    <option value="priority">Priority</option>
+                    <option value="due_date">Due Date</option>
+                    <option value="alphabetical">Alphabetical</option>
+                </select>
+
+            </div>
+
+            <!-- Tasks loaded from the database -->
+            <div id="task-list" class="task-list">
+                <p class="empty-message">Loading tasks...</p>
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/tasks.js"></script>
+
+</body>
+</html>
