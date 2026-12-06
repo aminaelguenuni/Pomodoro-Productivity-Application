@@ -68,6 +68,15 @@ def init_db():
                 expires_at TEXT NOT NULL,
                 used INTEGER NOT NULL DEFAULT 0
             );
+            
+            CREATE TABLE IF NOT EXISTS notification_settings (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                sound_alerts INTEGER NOT NULL DEFAULT 1,
+                visual_alerts INTEGER NOT NULL DEFAULT 1,
+                focus_end INTEGER NOT NULL DEFAULT 1,
+                break_start INTEGER NOT NULL DEFAULT 1,
+                break_end INTEGER NOT NULL DEFAULT 1
+            );
             """
         )
 
@@ -289,6 +298,88 @@ def logout():
     session.clear()
 
     return jsonify(ok=True)
+
+
+# Notification Settings
+@app.get("/api/settings")
+@login_required
+def get_settings():
+    user_id = g.user["id"]
+    conn = db()
+
+    # Create default settings for new users
+    conn.execute(
+        "INSERT OR IGNORE INTO notification_settings (user_id) VALUES (?)",
+        (user_id,)
+    )
+    conn.commit()
+
+    settings = conn.execute(
+        "SELECT * FROM notification_settings WHERE user_id = ?",
+        (user_id,)
+    ).fetchone()
+
+    return jsonify({
+        "sound_alerts": bool(settings["sound_alerts"]),
+        "visual_alerts": bool(settings["visual_alerts"]),
+        "focus_end": bool(settings["focus_end"]),
+        "break_start": bool(settings["break_start"]),
+        "break_end": bool(settings["break_end"])
+    })
+
+
+# Update Notification Settings
+@app.put("/api/settings")
+@login_required
+def update_settings():
+    user_id = g.user["id"]
+    data = request.get_json(silent=True)
+
+    fields = [
+        "sound_alerts",
+        "visual_alerts",
+        "focus_end",
+        "break_start",
+        "break_end"
+    ]
+
+    # Validate notification preferences
+    if not isinstance(data, dict):
+        return error("Invalid settings.")
+
+    for field in fields:
+        if field not in data or not isinstance(data[field], bool):
+            return error("Invalid notification preferences.")
+
+    conn = db()
+
+    conn.execute(
+        "INSERT OR IGNORE INTO notification_settings (user_id) VALUES (?)",
+        (user_id,)
+    )
+
+    conn.execute("""
+        UPDATE notification_settings
+        SET sound_alerts = ?,
+            visual_alerts = ?,
+            focus_end = ?,
+            break_start = ?,
+            break_end = ?
+        WHERE user_id = ?
+    """, (
+        int(data["sound_alerts"]),
+        int(data["visual_alerts"]),
+        int(data["focus_end"]),
+        int(data["break_start"]),
+        int(data["break_end"]),
+        user_id
+    ))
+
+    conn.commit()
+
+    return jsonify({"ok": True})
+
+
 
 # ---------- serve the frontend ----------
 @app.get("/")
