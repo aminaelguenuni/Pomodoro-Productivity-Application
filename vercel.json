@@ -1,0 +1,5 @@
+{
+  "functions": {
+    "backend/app.py": { "includeFiles": "frontend/**" }
+  }
+}
