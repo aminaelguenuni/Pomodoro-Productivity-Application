@@ -1,4 +1,6 @@
 Flask>=3.0
+Flask
 Werkzeug
 resend
 python-dotenv
+pytest==9.2.0
