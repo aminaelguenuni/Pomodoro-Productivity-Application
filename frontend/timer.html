@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Timer - FocusFlow</title>
+
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/timer.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+    <main class="timer-layout">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <h1 class="logo">FocusFlow</h1>
+
+            <nav class="sidebar-nav">
+                <a href="timer.html" class="nav-link" aria-current="page">Timer</a>
+                <a href="tasks.html" class="nav-link">Tasks</a>
+                <a href="dashboard.html" class="nav-link">Dashboard</a>
+                <a href="settings.html" class="nav-link">Settings</a>
+                <a href="#" class="nav-link" id="sidebar-logout">Logout</a>
+            </nav>
+        </aside>
+
+        <!-- Timer -->
+        <section class="timer-content">
+
+            <header class="timer-header">
+                <h2>Timer</h2>
+                <p id="mode-label" aria-live="polite">Focus</p>
+            </header>
+
+            <div class="timer-card">
+
+            <div class="timer-display" id="time-display" role="timer" aria-live="off">25:00</div>
+
+            <p class="timer-task">
+                <span>Working on:</span>
+                <span id="current-task">No task selected</span>
+            </p>
+
+            <div class="timer-controls">
+                <button type="button" id="start-button">Start</button>
+                <button type="button" id="pause-button" disabled>Pause</button>
+                <button type="button" id="resume-button" disabled>Resume</button>
+                <button type="button" id="stop-button">Stop</button>
+                <button type="button" id="reset-button">Reset</button>
+            </div>
+
+            <div class="task-picker">
+                <label for="task-select">Link this session to a task</label>
+                <select id="task-select">
+                    <option value="">No task</option>
+                </select>
+                <button type="button" id="retry-tasks" hidden>Try loading tasks again</button>
+            </div>
+
+            <p id="timer-message" role="status"></p>
+
+            <p class="timer-count">Completed focus sessions: <span id="focus-count">0</span></p>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/timer-logic.js"></script>
+    <script src="js/timer.js"></script>
+
+</body>
+</html>
