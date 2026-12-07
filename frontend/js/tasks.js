@@ -198,6 +198,7 @@ async function toggleCompletion(task) {
 
 // ---------- Focus Selection ----------
 
+
 function selectTask(task) {
     if (task.completed) {
         return;
@@ -206,12 +207,14 @@ function selectTask(task) {
     if (selectedTasks.has(task.id)) {
         selectedTasks.delete(task.id);
     } else {
+        selectedTasks.clear();
         selectedTasks.add(task.id);
     }
 
     renderTasks();
     updateSelection();
 }
+
 
 function updateSelection() {
     const count = selectedTasks.size;
@@ -232,16 +235,19 @@ document.getElementById("clear-selection")
         updateSelection();
     });
 
-// Timer integration will be completed with the timer feature.
+
+// Open the timer with the selected task.
 startFocus.addEventListener("click", () => {
     if (selectedTasks.size === 0) {
         return;
     }
 
-    showTaskMessage(
-        "Tasks selected. Timer integration is not available yet."
-    );
+    const taskId = Array.from(selectedTasks)[0];
+
+    window.location.href =
+        "timer.html?task_id=" + encodeURIComponent(taskId);
 });
+
 
 // ---------- Task Filters ----------
 

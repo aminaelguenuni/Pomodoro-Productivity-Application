@@ -36,11 +36,14 @@ app.config.update(
 
 
 # ---------- database ----------
+
 def db():
     if "db" not in g:
         g.db = sqlite3.connect(DB_PATH)
+        g.db.execute("PRAGMA foreign_keys = ON")
         g.db.row_factory = sqlite3.Row
     return g.db
+
 
 
 @app.teardown_appcontext
@@ -48,6 +51,7 @@ def close_db(_):
     conn = g.pop("db", None)
     if conn:
         conn.close()
+
 
 
 def init_db():
@@ -61,6 +65,7 @@ def init_db():
                 password_hash TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+
             CREATE TABLE IF NOT EXISTS password_resets (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL REFERENCES users(id),
@@ -68,6 +73,7 @@ def init_db():
                 expires_at TEXT NOT NULL,
                 used INTEGER NOT NULL DEFAULT 0
             );
+
             CREATE TABLE IF NOT EXISTS tasks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL REFERENCES users(id),
@@ -80,6 +86,7 @@ def init_db():
                     CHECK (completed IN (0, 1)),
                 created_at TEXT NOT NULL
             );
+
             CREATE TABLE IF NOT EXISTS notification_settings (
                 user_id INTEGER PRIMARY KEY REFERENCES users(id),
                 sound_alerts INTEGER NOT NULL DEFAULT 1,
@@ -88,9 +95,11 @@ def init_db():
                 break_start INTEGER NOT NULL DEFAULT 1,
                 break_end INTEGER NOT NULL DEFAULT 1
             );
+
             CREATE TABLE IF NOT EXISTS focus_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL REFERENCES users(id),
+                task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
                 session_id TEXT NOT NULL,
                 duration_minutes INTEGER NOT NULL DEFAULT 25,
                 completed_at TEXT NOT NULL,
@@ -98,6 +107,19 @@ def init_db():
             );
             """
         )
+
+        # Add task association to existing databases.
+        columns = conn.execute(
+            "PRAGMA table_info(focus_sessions)"
+        ).fetchall()
+
+        if not any(column[1] == "task_id" for column in columns):
+            conn.execute(
+                """ALTER TABLE focus_sessions
+                ADD COLUMN task_id INTEGER
+                REFERENCES tasks(id) ON DELETE SET NULL"""
+            )
+
 
 
 # ---------- helpers ----------
@@ -643,6 +665,7 @@ def update_settings():
 
 # ---------- focus sessions ----------
 
+
 @app.post("/api/focus-sessions")
 @login_required
 def save_focus_session():
@@ -652,6 +675,7 @@ def save_focus_session():
         return error("Invalid focus session data.")
 
     session_id = data.get("session_id")
+    task_id = data.get("task_id")
 
     if not isinstance(session_id, str) or not session_id.strip():
         return error("Invalid session ID.")
@@ -661,12 +685,26 @@ def save_focus_session():
 
     conn = db()
 
+    # Verify that the selected task belongs to the current user.
+    if task_id is not None:
+        if type(task_id) is not int or task_id <= 0:
+            return error("Invalid task ID.")
+
+        task = conn.execute(
+            "SELECT id FROM tasks WHERE id = ? AND user_id = ?",
+            (task_id, g.user["id"])
+        ).fetchone()
+
+        if not task:
+            return error("Task not found.", 404)
+
     conn.execute(
         """INSERT OR IGNORE INTO focus_sessions
-        (user_id, session_id, duration_minutes, completed_at)
-        VALUES (?, ?, ?, ?)""",
+        (user_id, task_id, session_id, duration_minutes, completed_at)
+        VALUES (?, ?, ?, ?, ?)""",
         (
             g.user["id"],
+            task_id,
             session_id,
             25,
             now().isoformat()

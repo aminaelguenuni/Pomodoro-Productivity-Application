@@ -24,23 +24,27 @@
   let selectedTaskId = null;
   let tickHandle = null;
   let focusSessionId = null;
+  let focusSessionTaskId = null;
   let pendingSessions = [];
   let submittingSessions = false;
 
   // ---------- saving ----------
+  
   function save() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        state,
-        savedAt: Date.now(),
-        userId,
-        selectedTaskId,
-        focusSessionId
-      }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            state,
+            savedAt: Date.now(),
+            userId,
+            selectedTaskId,
+            focusSessionId,
+            focusSessionTaskId
+        }));
     } catch (_) {
-      showMessage("Your timer could not be saved in this browser.");
+        showMessage("Your timer could not be saved in this browser.");
     }
-  }
+}
+
 
   function loadSaved() {
     try {
@@ -53,6 +57,7 @@
       state = saved.state;
       selectedTaskId = saved.selectedTaskId || null;
       focusSessionId = saved.focusSessionId || null;
+      focusSessionTaskId = saved.focusSessionTaskId ?? null;
 
       if (
         state.mode === "focus" &&
@@ -114,6 +119,7 @@
     els.pause.disabled = !state.running;
     els.resume.disabled = state.running || fresh;
     els.stop.disabled = !state.running && fresh;
+    els.taskSelect.disabled = !fresh;
   }
 
   function renderTaskName(name) {
@@ -132,42 +138,68 @@
     }
   }
 
-  function recordFocusSession(sessionId) {
+  
+function recordFocusSession(sessionId) {
     if (!sessionId) return;
 
-    if (!pendingSessions.includes(sessionId)) {
-      pendingSessions.push(sessionId);
+    if (!pendingSessions.some(
+        session => session.session_id === sessionId
+    )) {
+        pendingSessions.push({
+            session_id: sessionId,
+            task_id: focusSessionTaskId
+        });
     }
+
+    focusSessionTaskId = null;
 
     savePendingSessions();
     retryPendingSessions();
-  }
+}
 
-  async function retryPendingSessions() {
+
+async function retryPendingSessions() {
     if (submittingSessions) return;
 
     submittingSessions = true;
 
     try {
-      while (pendingSessions.length > 0) {
-        const sessionId = pendingSessions[0];
+        while (pendingSessions.length > 0) {
+            const focusSession = pendingSessions[0];
 
-        await api("/focus-sessions", "POST", {
-          session_id: sessionId
-        });
+            
+            try {
+                await api("/focus-sessions", "POST", focusSession);
+            } catch (error) {
+                if (error.status === 404 && focusSession.task_id !== null) {
+                    // Preserve the session if its associated task was deleted.
+                    focusSession.task_id = null;
+                    savePendingSessions();
 
-        pendingSessions = pendingSessions.filter(
-          id => id !== sessionId
-        );
+                    await api("/focus-sessions", "POST", focusSession);
+                } else {
+                    throw error;
+                }
+            }
 
-        savePendingSessions();
-      }
+
+            pendingSessions = pendingSessions.filter(
+                session =>
+                    session.session_id !== focusSession.session_id
+            );
+
+            savePendingSessions();
+        }
     } catch (error) {
-      console.error("Unable to save focus session:", error);
+        console.error("Unable to save focus session:", error);
     } finally {
-      submittingSessions = false;
+        submittingSessions = false;
     }
-  }
+}
+
+
+
+  
 
   // ---------- notifications ----------
   function enableNotificationAudio() {
@@ -250,24 +282,30 @@
     render();
   }
 
+  
   els.start.addEventListener("click", () => {
     enableNotificationAudio();
 
     const startingBreak =
-      state.mode === "short" || state.mode === "long";
+        state.mode === "short" || state.mode === "long";
 
     if (state.mode === "focus") {
-      focusSessionId = crypto.randomUUID();
+        focusSessionId = crypto.randomUUID();
+
+        focusSessionTaskId = selectedTaskId
+            ? Number(selectedTaskId)
+            : null;
     }
 
     act(TimerLogic.start);
 
     if (startingBreak) {
-      notify("break_start");
+        notify("break_start");
     }
 
     retryPendingSessions();
-  });
+});
+
 
   els.resume.addEventListener("click", () => {
     enableNotificationAudio();
@@ -279,15 +317,19 @@
     act(TimerLogic.pause);
   });
 
+  
   els.stop.addEventListener("click", () => {
-    focusSessionId = null;
-    act(TimerLogic.stop);
+      focusSessionId = null;
+      focusSessionTaskId = null;
+      act(TimerLogic.stop);
   });
 
   els.reset.addEventListener("click", () => {
-    focusSessionId = null;
-    act(TimerLogic.reset);
+      focusSessionId = null;
+      focusSessionTaskId = null;
+      act(TimerLogic.reset);
   });
+
 
   // ---------- tasks ----------
   async function loadTasks() {
@@ -311,14 +353,48 @@
         );
       });
 
-      if (
-        selectedTaskId &&
-        open.some(task => String(task.id) === String(selectedTaskId))
-      ) {
-        els.taskSelect.value = String(selectedTaskId);
-      } else {
-        selectedTaskId = null;
-      }
+      
+// Read the task selected from the Tasks page.
+const requestedTaskId = new URLSearchParams(
+    window.location.search
+).get("task_id");
+
+// Do not change the task during an active or paused session.
+const freshSession =
+    !state.running &&
+    state.remaining === state.durations[state.mode];
+
+if (requestedTaskId) {
+    if (!freshSession) {
+        showMessage(
+            "Stop or finish your current session before changing tasks."
+        );
+    } else if (open.some(
+        task => String(task.id) === requestedTaskId
+    )) {
+        selectedTaskId = requestedTaskId;
+    } else {
+        showMessage("The selected task is no longer available.");
+    }
+
+    // Remove the URL parameter after processing it.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("task_id");
+    window.history.replaceState({}, "", url);
+}
+
+if (
+    selectedTaskId &&
+    open.some(task => String(task.id) === String(selectedTaskId))
+) {
+    els.taskSelect.value = String(selectedTaskId);
+} else {
+    selectedTaskId = null;
+    els.taskSelect.value = "";
+}
+
+save();
+
 
       renderTaskName(
         open.find(
@@ -377,8 +453,14 @@
       );
 
       pendingSessions = Array.isArray(savedPending)
-        ? savedPending.filter(id => typeof id === "string")
-        : [];
+    ? savedPending
+        .map(item => typeof item === "string"
+            ? { session_id: item, task_id: null }
+            : item)
+        .filter(item =>
+            item && typeof item.session_id === "string"
+        )
+    : [];
     } catch (_) {
       pendingSessions = [];
     }
