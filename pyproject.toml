@@ -1,2 +1,13 @@
+[project]
+name = "pomodoro-productivity-application"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "Flask>=3.0",
+    "Werkzeug",
+    "resend",
+    "python-dotenv",
+]
+
 [tool.vercel]
 entrypoint = "backend.app:app"
