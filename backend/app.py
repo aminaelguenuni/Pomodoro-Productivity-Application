@@ -1,37 +1,57 @@
-"""FocusFlow – user accounts API (Flask + SQLite).  Step 1: login.
+"""FocusFlow – user accounts API (Flask + PostgreSQL).
 
-Run:  pip install -r requirements.txt && python app.py
+Run locally:
+    pip install -r requirements.txt
+    python app.py
+
 Then open http://localhost:5000
 """
+
 import os
 import re
-import psycopg
-from psycopg.rows import dict_row
-from functools import wraps
-from pathlib import Path
-import resend
-from dotenv import load_dotenv
-
-from flask import Flask, g, jsonify, redirect, request, send_from_directory, session
-from werkzeug.security import check_password_hash, generate_password_hash   # was: check_password_hash only
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone   # was: datetime, timezone
+from datetime import datetime, timedelta, timezone
+from functools import wraps
+from pathlib import Path
+
+import psycopg
+import resend
+from psycopg.rows import dict_row
+from dotenv import load_dotenv
+
+from flask import (
+    Flask,
+    g,
+    jsonify,
+    redirect,
+    request,
+    send_from_directory,
+    session,
+)
+from werkzeug.security import check_password_hash, generate_password_hash
+
+
+# ---------- configuration ----------
+
 BASE = Path(__file__).resolve().parent
 FRONTEND = BASE.parent / "frontend"
 
-# Load environment variables
 load_dotenv(BASE / ".env")
 
-# Configure Resend
+DATABASE_URL = os.environ.get("DATABASE_URL")
+
 resend.api_key = os.environ.get("RESEND_API_KEY")
+
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 app = Flask(__name__, static_folder=None)
+
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-change-me"),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("VERCEL") == "1",
 )
 
 
@@ -39,22 +59,31 @@ app.config.update(
 
 def db():
     if "db" not in g:
-        g.db = psycopg.connect(
-            os.environ["DATABASE_URL"],
-            row_factory=dict_row
-        )
-    return g.db
+        if not DATABASE_URL:
+            raise RuntimeError("DATABASE_URL environment variable is missing.")
 
+        g.db = psycopg.connect(
+            DATABASE_URL,
+            row_factory=dict_row,
+        )
+
+    return g.db
 
 
 @app.teardown_appcontext
 def close_db(_):
     conn = g.pop("db", None)
+
     if conn:
         conn.close()
 
+
 def init_db():
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL environment variable is missing.")
+
+    with psycopg.connect(DATABASE_URL) as conn:
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id SERIAL PRIMARY KEY,
@@ -62,16 +91,20 @@ def init_db():
                 email TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
                 created_at TEXT NOT NULL
-            );
+            )
+        """)
 
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS password_resets (
                 id SERIAL PRIMARY KEY,
                 user_id INTEGER NOT NULL REFERENCES users(id),
                 token_hash TEXT NOT NULL,
                 expires_at TEXT NOT NULL,
                 used INTEGER NOT NULL DEFAULT 0
-            );
+            )
+        """)
 
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS tasks (
                 id SERIAL PRIMARY KEY,
                 user_id INTEGER NOT NULL REFERENCES users(id),
@@ -83,8 +116,10 @@ def init_db():
                 completed INTEGER NOT NULL DEFAULT 0
                     CHECK (completed IN (0, 1)),
                 created_at TEXT NOT NULL
-            );
+            )
+        """)
 
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS notification_settings (
                 user_id INTEGER PRIMARY KEY REFERENCES users(id),
                 sound_alerts INTEGER NOT NULL DEFAULT 1,
@@ -92,8 +127,10 @@ def init_db():
                 focus_end INTEGER NOT NULL DEFAULT 1,
                 break_start INTEGER NOT NULL DEFAULT 1,
                 break_end INTEGER NOT NULL DEFAULT 1
-            );
+            )
+        """)
 
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS focus_sessions (
                 id SERIAL PRIMARY KEY,
                 user_id INTEGER NOT NULL REFERENCES users(id),
@@ -102,27 +139,30 @@ def init_db():
                 duration_minutes INTEGER NOT NULL DEFAULT 25,
                 completed_at TEXT NOT NULL,
                 UNIQUE (user_id, session_id)
-            );
-        """)
-        # Add task association to existing databases.
-        columns = conn.execute(
-            "PRAGMA table_info(focus_sessions)"
-        ).fetchall()
-
-        if not any(column[1] == "task_id" for column in columns):
-            conn.execute(
-                """ALTER TABLE focus_sessions
-                ADD COLUMN task_id INTEGER
-                REFERENCES tasks(id) ON DELETE SET NULL"""
             )
+        """)
 
+        # Add task_id to older focus_sessions tables if needed.
+        conn.execute("""
+            ALTER TABLE focus_sessions
+            ADD COLUMN IF NOT EXISTS task_id INTEGER
+            REFERENCES tasks(id) ON DELETE SET NULL
+        """)
 
 
 # ---------- helpers ----------
+
 def now():
     return datetime.now(timezone.utc)
+
+
 def public_user(row):
-    return {"id": row["id"], "full_name": row["full_name"], "email": row["email"], "created_at": row["created_at"]}
+    return {
+        "id": row["id"],
+        "full_name": row["full_name"],
+        "email": row["email"],
+        "created_at": row["created_at"],
+    }
 
 
 def error(message, status=400):
@@ -134,10 +174,13 @@ def login_required(fn):
     def wrapper(*a, **kw):
         uid = session.get("user_id")
 
-        user = db().execute(
-            "SELECT * FROM users WHERE id = %s",
-            (uid,)
-        ).fetchone() if uid else None
+        user = None
+
+        if uid:
+            user = db().execute(
+                "SELECT * FROM users WHERE id = %s",
+                (uid,),
+            ).fetchone()
 
         if not user:
             session.clear()
@@ -148,18 +191,23 @@ def login_required(fn):
 
     return wrapper
 
+
 # ---------- register ----------
+
 @app.post("/api/register")
 def register():
     data = request.get_json(silent=True) or {}
+
     name = (data.get("full_name") or "").strip()
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
 
     if not name:
         return error("Enter your full name.")
+
     if not EMAIL_RE.match(email):
         return error("Enter a valid email address.")
+
     if len(password) < 8:
         return error("Password must be at least 8 characters.")
 
@@ -171,27 +219,41 @@ def register():
             VALUES (%s, %s, %s, %s)
             RETURNING id
             """,
-            (name, email, generate_password_hash(password), now().isoformat()),
+            (
+                name,
+                email,
+                generate_password_hash(password),
+                now().isoformat(),
+            ),
         )
+
         user_id = cur.fetchone()["id"]
         db().commit()
 
     except psycopg.errors.UniqueViolation:
         db().rollback()
-        return error("An account with that email already exists. Try signing in.", 409)
+        return error(
+            "An account with that email already exists. Try signing in.",
+            409,
+        )
 
     session.clear()
     session["user_id"] = user_id
 
     user = db().execute(
-        "SELECT * FROM users WHERE id = %s", (user_id,)
+        "SELECT * FROM users WHERE id = %s",
+        (user_id,),
     ).fetchone()
 
     return jsonify(user=public_user(user)), 201
+
+
 # ---------- login ----------
+
 @app.post("/api/login")
 def login():
     data = request.get_json(silent=True) or {}
+
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
 
@@ -199,10 +261,13 @@ def login():
         return error("Enter a valid email address.")
 
     user = db().execute(
-        "SELECT * FROM users WHERE email = %s", (email,)
+        "SELECT * FROM users WHERE email = %s",
+        (email,),
     ).fetchone()
 
-    if not user or not check_password_hash(user["password_hash"], password):
+    if not user or not check_password_hash(
+        user["password_hash"], password
+    ):
         return error("Email or password is incorrect.", 401)
 
     session.clear()
@@ -210,20 +275,31 @@ def login():
 
     return jsonify(user=public_user(user))
 
+
+@app.get("/api/me")
+@login_required
+def me():
+    return jsonify(user=public_user(g.user))
+
+
 # ---------- forgot / reset password ----------
+
 def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-
 @app.post("/api/forgot-password")
 def forgot_password():
-    email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
+    email = (
+        (request.get_json(silent=True) or {}).get("email") or ""
+    ).strip().lower()
 
     if not EMAIL_RE.match(email):
         return error("Enter a valid email address.")
+
     user = db().execute(
-        "SELECT id FROM users WHERE email = %s", (email,)
+        "SELECT id FROM users WHERE email = %s",
+        (email,),
     ).fetchone()
 
     if user:
@@ -234,81 +310,117 @@ def forgot_password():
             INSERT INTO password_resets
             (user_id, token_hash, expires_at)
             VALUES (%s, %s, %s)
+            RETURNING id
             """,
             (
                 user["id"],
                 hash_token(token),
-                (now() + timedelta(hours=1)).isoformat()
-            )
+                (now() + timedelta(hours=1)).isoformat(),
+            ),
         )
+
+        reset_id = cur.fetchone()["id"]
         db().commit()
 
         link = f"{request.host_url}reset-password.html?token={token}"
 
         try:
+            if not resend.api_key:
+                raise RuntimeError("RESEND_API_KEY is missing.")
+
             resend.Emails.send({
                 "from": "FocusFlow <onboarding@resend.dev>",
                 "to": [email],
                 "subject": "Reset your FocusFlow password",
                 "html": f"""
-                    <div style="font-family: Arial, sans-serif; max-width: 550px; margin: auto;">
+                    <div style="font-family: Arial, sans-serif;
+                                max-width: 550px; margin: auto;">
                         <h2 style="color: #207461;">FocusFlow</h2>
                         <h3>Reset your password</h3>
                         <p>We received a request to reset your FocusFlow password.</p>
                         <p>Click the button below to choose a new password.</p>
                         <a href="{link}"
-                           style="display: inline-block; background: #207461;
-                           color: white; padding: 12px 22px;
-                           text-decoration: none; border-radius: 5px;">
+                           style="display: inline-block;
+                                  background: #207461;
+                                  color: white;
+                                  padding: 12px 22px;
+                                  text-decoration: none;
+                                  border-radius: 5px;">
                             Reset Password
                         </a>
                         <p>This link expires in one hour and can only be used once.</p>
                         <p>If you did not request this, you can ignore this email.</p>
                     </div>
                 """,
-                "text": f"Reset your FocusFlow password using this link: {link}. It expires in one hour."
+                "text": (
+                    f"Reset your FocusFlow password using this link: "
+                    f"{link}. It expires in one hour."
+                ),
             })
 
         except Exception:
             app.logger.exception("Failed to send password reset email")
 
-            # Remove the unused token if email delivery fails
             db().execute(
                 "DELETE FROM password_resets WHERE id = %s",
-                (cur.lastrowid,)
+                (reset_id,),
             )
             db().commit()
 
-            return error("Unable to send the reset email. Please try again.", 503)
+            return error(
+                "Unable to send the reset email. Please try again.",
+                503,
+            )
 
     return jsonify(
         ok=True,
-        message="If that email has an account, a reset link has been sent."
+        message="If that email has an account, a reset link has been sent.",
     )
-
 
 
 @app.post("/api/reset-password")
 def reset_password():
     data = request.get_json(silent=True) or {}
-    token, password = data.get("token") or "", data.get("password") or ""
+
+    token = data.get("token") or ""
+    password = data.get("password") or ""
+
     if len(password) < 8:
         return error("Password must be at least 8 characters.")
+
     row = db().execute(
-        "SELECT * FROM password_resets WHERE token_hash = %s AND used = 0", (hash_token(token),)
+        """
+        SELECT * FROM password_resets
+        WHERE token_hash = %s AND used = 0
+        """,
+        (hash_token(token),),
     ).fetchone()
+
     if not row or datetime.fromisoformat(row["expires_at"]) < now():
-        return error("This reset link is invalid or has expired. Request a new one.", 400)
-    db().execute("UPDATE users SET password_hash = %s WHERE id = %s", (generate_password_hash(password), row["user_id"]))
-    db().execute("UPDATE users SET password_hash = %s WHERE id = %s", (row["id"],))
+        return error(
+            "This reset link is invalid or has expired. Request a new one.",
+            400,
+        )
+
+    db().execute(
+        "UPDATE users SET password_hash = %s WHERE id = %s",
+        (generate_password_hash(password), row["user_id"]),
+    )
+
+    db().execute(
+        "UPDATE password_resets SET used = 1 WHERE id = %s",
+        (row["id"],),
+    )
+
     db().commit()
+
     return jsonify(ok=True)
+
 
 # ---------- update profile ----------
 
 @app.put("/api/profile")
 def update_profile():
-
     user_id = session.get("user_id")
 
     if not user_id:
@@ -329,20 +441,21 @@ def update_profile():
         db().execute(
             """
             UPDATE users
-            SET full_name = ?, email = ?
-            WHERE id = ?
+            SET full_name = %s, email = %s
+            WHERE id = %s
             """,
-            (full_name, email, user_id)
+            (full_name, email, user_id),
         )
 
         db().commit()
 
-    except sqlite3.IntegrityError:
+    except psycopg.errors.UniqueViolation:
+        db().rollback()
         return error("This email address is already in use.", 409)
 
     user = db().execute(
-        "SELECT * FROM users WHERE id = ?",
-        (user_id,)
+        "SELECT * FROM users WHERE id = %s",
+        (user_id,),
     ).fetchone()
 
     return jsonify(user=public_user(user))
@@ -352,14 +465,11 @@ def update_profile():
 
 @app.post("/api/logout")
 def logout():
-
     session.clear()
-
     return jsonify(ok=True)
 
 
 # ---------- task management ----------
-
 
 @app.get("/api/tasks")
 @login_required
@@ -376,20 +486,21 @@ def get_tasks():
             END, created_at DESC
         """,
         "due_date": "due_date IS NULL, due_date ASC",
-        "alphabetical": "title COLLATE NOCASE ASC"
+        "alphabetical": "LOWER(title) ASC",
     }
 
     order = sort_options.get(sort, sort_options["newest"])
 
     tasks = db().execute(
-        f"SELECT * FROM tasks WHERE user_id = ? ORDER BY {order}",
-        (g.user["id"],)
+        f"""
+        SELECT * FROM tasks
+        WHERE user_id = %s
+        ORDER BY {order}
+        """,
+        (g.user["id"],),
     ).fetchall()
 
-    return jsonify(tasks=[dict(task) for task in tasks])
-
-
-
+    return jsonify(tasks=tasks)
 
 
 @app.post("/api/tasks")
@@ -431,36 +542,34 @@ def create_task():
             return error("Invalid due date.")
 
     cur = db().execute(
-        """INSERT INTO tasks
+        """
+        INSERT INTO tasks
         (user_id, title, description, priority, due_date, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)""",
+        VALUES (%s, %s, %s, %s, %s, %s)
+        RETURNING *
+        """,
         (
             g.user["id"],
             title.strip(),
             description.strip(),
             priority,
             due_date or None,
-            now().isoformat()
-        )
+            now().isoformat(),
+        ),
     )
 
+    task = cur.fetchone()
     db().commit()
 
-    task = db().execute(
-        "SELECT * FROM tasks WHERE id = ?",
-        (cur.lastrowid,)
-    ).fetchone()
-
-    return jsonify(task=dict(task)), 201
-
+    return jsonify(task=task), 201
 
 
 @app.put("/api/tasks/<int:task_id>")
 @login_required
 def update_task(task_id):
     task = db().execute(
-        "SELECT * FROM tasks WHERE id = ? AND user_id = ?",
-        (task_id, g.user["id"])
+        "SELECT * FROM tasks WHERE id = %s AND user_id = %s",
+        (task_id, g.user["id"]),
     ).fetchone()
 
     if not task:
@@ -502,35 +611,37 @@ def update_task(task_id):
             return error("Invalid due date.")
 
     db().execute(
-        """UPDATE tasks
-        SET title = ?, description = ?, priority = ?, due_date = ?
-        WHERE id = ? AND user_id = ?""",
+        """
+        UPDATE tasks
+        SET title = %s, description = %s, priority = %s, due_date = %s
+        WHERE id = %s AND user_id = %s
+        """,
         (
             title.strip(),
             description.strip(),
             priority,
             due_date or None,
             task_id,
-            g.user["id"]
-        )
+            g.user["id"],
+        ),
     )
 
     db().commit()
 
     updated_task = db().execute(
-        "SELECT * FROM tasks WHERE id = ? AND user_id = ?",
-        (task_id, g.user["id"])
+        "SELECT * FROM tasks WHERE id = %s AND user_id = %s",
+        (task_id, g.user["id"]),
     ).fetchone()
 
-    return jsonify(task=dict(updated_task))
+    return jsonify(task=updated_task)
 
 
 @app.delete("/api/tasks/<int:task_id>")
 @login_required
 def delete_task(task_id):
     cur = db().execute(
-        "DELETE FROM tasks WHERE id = ? AND user_id = ?",
-        (task_id, g.user["id"])
+        "DELETE FROM tasks WHERE id = %s AND user_id = %s",
+        (task_id, g.user["id"]),
     )
 
     if cur.rowcount == 0:
@@ -555,9 +666,11 @@ def complete_task(task_id):
         return error("Completion status must be true or false.")
 
     cur = db().execute(
-        """UPDATE tasks SET completed = ?
-        WHERE id = ? AND user_id = ?""",
-        (int(completed), task_id, g.user["id"])
+        """
+        UPDATE tasks SET completed = %s
+        WHERE id = %s AND user_id = %s
+        """,
+        (int(completed), task_id, g.user["id"]),
     )
 
     if cur.rowcount == 0:
@@ -566,44 +679,45 @@ def complete_task(task_id):
     db().commit()
 
     task = db().execute(
-        "SELECT * FROM tasks WHERE id = ? AND user_id = ?",
-        (task_id, g.user["id"])
+        "SELECT * FROM tasks WHERE id = %s AND user_id = %s",
+        (task_id, g.user["id"]),
     ).fetchone()
 
-    return jsonify(task=dict(task))
+    return jsonify(task=task)
 
 
+# ---------- dashboard ----------
 
-
-
-# ---------- serve the frontend ----------
-
-# Productivity Dashboard
 @app.get("/api/dashboard")
 @login_required
 def dashboard():
     user_id = g.user["id"]
 
     completed_tasks = db().execute(
-        """SELECT * FROM tasks
-        WHERE user_id = ? AND completed = 1
-        ORDER BY created_at DESC""",
-        (user_id,)
+        """
+        SELECT * FROM tasks
+        WHERE user_id = %s AND completed = 1
+        ORDER BY created_at DESC
+        """,
+        (user_id,),
     ).fetchall()
 
     focus_stats = db().execute(
-        """SELECT COUNT(*) AS total_sessions,
+        """
+        SELECT COUNT(*) AS total_sessions,
         COALESCE(SUM(duration_minutes), 0) AS total_minutes
         FROM focus_sessions
-        WHERE user_id = ?""",
-        (user_id,)
+        WHERE user_id = %s
+        """,
+        (user_id,),
     ).fetchone()
 
     return jsonify({
-        "completed_tasks": [dict(task) for task in completed_tasks],
+        "completed_tasks": completed_tasks,
         "focus_sessions": focus_stats["total_sessions"],
-        "focus_time": str(focus_stats["total_minutes"])
+        "focus_time": str(focus_stats["total_minutes"]),
     })
+
 
 # ---------- notification settings ----------
 
@@ -614,14 +728,19 @@ def get_settings():
     conn = db()
 
     conn.execute(
-        "INSERT OR IGNORE INTO notification_settings (user_id) VALUES (?)",
-        (user_id,)
+        """
+        INSERT INTO notification_settings (user_id)
+        VALUES (%s)
+        ON CONFLICT (user_id) DO NOTHING
+        """,
+        (user_id,),
     )
+
     conn.commit()
 
     settings = conn.execute(
-        "SELECT * FROM notification_settings WHERE user_id = ?",
-        (user_id,)
+        "SELECT * FROM notification_settings WHERE user_id = %s",
+        (user_id,),
     ).fetchone()
 
     return jsonify({
@@ -629,7 +748,7 @@ def get_settings():
         "visual_alerts": bool(settings["visual_alerts"]),
         "focus_end": bool(settings["focus_end"]),
         "break_start": bool(settings["break_start"]),
-        "break_end": bool(settings["break_end"])
+        "break_end": bool(settings["break_end"]),
     })
 
 
@@ -644,7 +763,7 @@ def update_settings():
         "visual_alerts",
         "focus_end",
         "break_start",
-        "break_end"
+        "break_end",
     ]
 
     if not isinstance(data, dict):
@@ -657,31 +776,40 @@ def update_settings():
     conn = db()
 
     conn.execute(
-        "INSERT OR IGNORE INTO notification_settings (user_id) VALUES (?)",
-        (user_id,)
+        """
+        INSERT INTO notification_settings (user_id)
+        VALUES (%s)
+        ON CONFLICT (user_id) DO NOTHING
+        """,
+        (user_id,),
     )
 
     conn.execute(
-        """UPDATE notification_settings
-        SET sound_alerts = ?, visual_alerts = ?,
-            focus_end = ?, break_start = ?, break_end = ?
-        WHERE user_id = ?""",
+        """
+        UPDATE notification_settings
+        SET sound_alerts = %s,
+            visual_alerts = %s,
+            focus_end = %s,
+            break_start = %s,
+            break_end = %s
+        WHERE user_id = %s
+        """,
         (
             int(data["sound_alerts"]),
             int(data["visual_alerts"]),
             int(data["focus_end"]),
             int(data["break_start"]),
             int(data["break_end"]),
-            user_id
-        )
+            user_id,
+        ),
     )
 
     conn.commit()
 
     return jsonify({"ok": True})
 
-# ---------- focus sessions ----------
 
+# ---------- focus sessions ----------
 
 @app.post("/api/focus-sessions")
 @login_required
@@ -708,30 +836,35 @@ def save_focus_session():
             return error("Invalid task ID.")
 
         task = conn.execute(
-            "SELECT id FROM tasks WHERE id = ? AND user_id = ?",
-            (task_id, g.user["id"])
+            "SELECT id FROM tasks WHERE id = %s AND user_id = %s",
+            (task_id, g.user["id"]),
         ).fetchone()
 
         if not task:
             return error("Task not found.", 404)
 
     conn.execute(
-        """INSERT OR IGNORE INTO focus_sessions
+        """
+        INSERT INTO focus_sessions
         (user_id, task_id, session_id, duration_minutes, completed_at)
-        VALUES (?, ?, ?, ?, ?)""",
+        VALUES (%s, %s, %s, %s, %s)
+        ON CONFLICT (user_id, session_id) DO NOTHING
+        """,
         (
             g.user["id"],
             task_id,
             session_id,
             25,
-            now().isoformat()
-        )
+            now().isoformat(),
+        ),
     )
 
     conn.commit()
 
     return jsonify({"ok": True})
 
+
+# ---------- serve frontend ----------
 
 @app.get("/")
 def index():
@@ -742,8 +875,11 @@ def index():
 def static_files(filename):
     return send_from_directory(FRONTEND, filename)
 
-# Initialize database when the application is loaded
+
+# Initialize database when application is loaded.
 init_db()
+
 
 if __name__ == "__main__":
     app.run(debug=True)
+
