@@ -5,7 +5,8 @@ Then open http://localhost:5000
 """
 import os
 import re
-import sqlite3
+import psycopg
+from psycopg.rows import dict_row
 from functools import wraps
 from pathlib import Path
 import resend
@@ -18,7 +19,6 @@ import secrets
 from datetime import datetime, timedelta, timezone   # was: datetime, timezone
 BASE = Path(__file__).resolve().parent
 FRONTEND = BASE.parent / "frontend"
-DB_PATH = "/tmp/focusflow.db"
 
 # Load environment variables
 load_dotenv(BASE / ".env")
@@ -39,9 +39,10 @@ app.config.update(
 
 def db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.execute("PRAGMA foreign_keys = ON")
-        g.db.row_factory = sqlite3.Row
+        g.db = psycopg.connect(
+            os.environ["DATABASE_URL"],
+            row_factory=dict_row
+        )
     return g.db
 
 
@@ -52,14 +53,11 @@ def close_db(_):
     if conn:
         conn.close()
 
-
-
 def init_db():
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.executescript(
-            """
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 full_name TEXT NOT NULL,
                 email TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
@@ -67,7 +65,7 @@ def init_db():
             );
 
             CREATE TABLE IF NOT EXISTS password_resets (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 user_id INTEGER NOT NULL REFERENCES users(id),
                 token_hash TEXT NOT NULL,
                 expires_at TEXT NOT NULL,
@@ -75,7 +73,7 @@ def init_db():
             );
 
             CREATE TABLE IF NOT EXISTS tasks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 user_id INTEGER NOT NULL REFERENCES users(id),
                 title TEXT NOT NULL,
                 description TEXT NOT NULL DEFAULT '',
@@ -97,7 +95,7 @@ def init_db():
             );
 
             CREATE TABLE IF NOT EXISTS focus_sessions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 user_id INTEGER NOT NULL REFERENCES users(id),
                 task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
                 session_id TEXT NOT NULL,
@@ -105,9 +103,7 @@ def init_db():
                 completed_at TEXT NOT NULL,
                 UNIQUE (user_id, session_id)
             );
-            """
-        )
-
+        """)
         # Add task association to existing databases.
         columns = conn.execute(
             "PRAGMA table_info(focus_sessions)"
@@ -137,10 +133,16 @@ def login_required(fn):
     @wraps(fn)
     def wrapper(*a, **kw):
         uid = session.get("user_id")
-        user = db().execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone() if uid else None
+
+        user = db().execute(
+            "SELECT * FROM users WHERE id = %s",
+            (uid,)
+        ).fetchone() if uid else None
+
         if not user:
             session.clear()
             return error("Please log in.", 401)
+
         g.user = user
         return fn(*a, **kw)
 
@@ -153,23 +155,38 @@ def register():
     name = (data.get("full_name") or "").strip()
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
+
     if not name:
         return error("Enter your full name.")
     if not EMAIL_RE.match(email):
         return error("Enter a valid email address.")
     if len(password) < 8:
         return error("Password must be at least 8 characters.")
+
     try:
         cur = db().execute(
-            "INSERT INTO users (full_name, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
+            """
+            INSERT INTO users
+            (full_name, email, password_hash, created_at)
+            VALUES (%s, %s, %s, %s)
+            RETURNING id
+            """,
             (name, email, generate_password_hash(password), now().isoformat()),
         )
+        user_id = cur.fetchone()["id"]
         db().commit()
-    except sqlite3.IntegrityError:
+
+    except psycopg.errors.UniqueViolation:
+        db().rollback()
         return error("An account with that email already exists. Try signing in.", 409)
+
     session.clear()
-    session["user_id"] = cur.lastrowid
-    user = db().execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+    session["user_id"] = user_id
+
+    user = db().execute(
+        "SELECT * FROM users WHERE id = %s", (user_id,)
+    ).fetchone()
+
     return jsonify(user=public_user(user)), 201
 # ---------- login ----------
 @app.post("/api/login")
@@ -177,20 +194,21 @@ def login():
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
+
     if not EMAIL_RE.match(email):
         return error("Enter a valid email address.")
-    user = db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+
+    user = db().execute(
+        "SELECT * FROM users WHERE email = %s", (email,)
+    ).fetchone()
+
     if not user or not check_password_hash(user["password_hash"], password):
         return error("Email or password is incorrect.", 401)
+
     session.clear()
     session["user_id"] = user["id"]
+
     return jsonify(user=public_user(user))
-
-
-@app.get("/api/me")
-@login_required
-def me():
-    return jsonify(user=public_user(g.user))
 
 # ---------- forgot / reset password ----------
 def hash_token(token):
@@ -204,9 +222,8 @@ def forgot_password():
 
     if not EMAIL_RE.match(email):
         return error("Enter a valid email address.")
-
     user = db().execute(
-        "SELECT id FROM users WHERE email = ?", (email,)
+        "SELECT id FROM users WHERE email = %s", (email,)
     ).fetchone()
 
     if user:
@@ -216,7 +233,7 @@ def forgot_password():
             """
             INSERT INTO password_resets
             (user_id, token_hash, expires_at)
-            VALUES (?, ?, ?)
+            VALUES (%s, %s, %s)
             """,
             (
                 user["id"],
@@ -257,7 +274,7 @@ def forgot_password():
 
             # Remove the unused token if email delivery fails
             db().execute(
-                "DELETE FROM password_resets WHERE id = ?",
+                "DELETE FROM password_resets WHERE id = %s",
                 (cur.lastrowid,)
             )
             db().commit()
@@ -278,12 +295,12 @@ def reset_password():
     if len(password) < 8:
         return error("Password must be at least 8 characters.")
     row = db().execute(
-        "SELECT * FROM password_resets WHERE token_hash = ? AND used = 0", (hash_token(token),)
+        "SELECT * FROM password_resets WHERE token_hash = %s AND used = 0", (hash_token(token),)
     ).fetchone()
     if not row or datetime.fromisoformat(row["expires_at"]) < now():
         return error("This reset link is invalid or has expired. Request a new one.", 400)
-    db().execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(password), row["user_id"]))
-    db().execute("UPDATE password_resets SET used = 1 WHERE id = ?", (row["id"],))
+    db().execute("UPDATE users SET password_hash = %s WHERE id = %s", (generate_password_hash(password), row["user_id"]))
+    db().execute("UPDATE users SET password_hash = %s WHERE id = %s", (row["id"],))
     db().commit()
     return jsonify(ok=True)
 
