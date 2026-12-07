@@ -1,0 +1,46 @@
+
+/* Notification Popup */
+.notification-popup {
+    position: fixed;
+    bottom: 25px;
+    right: 25px;
+    width: 340px;
+    max-width: calc(100% - 50px);
+    background-color: #ffffff;
+    border: 1px solid #dce5df;
+    border-left: 5px solid #207461;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    z-index: 1000;
+}
+
+.notification-popup h3 {
+    color: #207461;
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0 0 10px;
+}
+
+.notification-popup p {
+    color: #333333;
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 0 0 15px;
+}
+
+.notification-popup button {
+    background-color: #207461;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    padding: 8px 16px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.notification-popup button:hover {
+    background-color: #185d4e;
+}

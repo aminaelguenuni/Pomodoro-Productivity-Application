@@ -1,0 +1,110 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Settings - FocusFlow</title>
+
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/settings.css">
+    <link rel="stylesheet" href="css/notifications.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+    <main class="settings-layout">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+
+            <h1 class="logo">FocusFlow</h1>
+
+            <nav class="sidebar-nav">
+                <a href="timer.html" class="nav-link">Timer</a>
+                <a href="tasks.html" class="nav-link">Tasks</a>
+                <a href="dashboard.html" class="nav-link">Dashboard</a>
+                <a href="settings.html" class="nav-link active">Settings</a>
+                <a href="#" class="nav-link" id="sidebar-logout">Logout</a>
+            </nav>
+
+        </aside>
+
+        <!-- Settings Content -->
+        <section class="settings-content">
+
+            <h2 class="page-title">Settings & Notifications</h2>
+
+            <p class="page-description">
+                Manage your notification preferences.
+            </p>
+
+            <!-- Notification Preferences -->
+            <div class="settings-panel">
+
+                <h2>Notification Preferences</h2>
+
+                <div class="setting-row">
+                    <label for="sound-alerts">Sound Alerts</label>
+
+                    <label class="switch">
+                        <input type="checkbox" id="sound-alerts" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-row">
+                    <label for="visual-alerts">Visual Alerts</label>
+
+                    <label class="switch">
+                        <input type="checkbox" id="visual-alerts" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-row">
+                    <label for="focus-end">Focus Session Ends</label>
+
+                    <label class="switch">
+                        <input type="checkbox" id="focus-end" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-row">
+                    <label for="break-start">Break Starts</label>
+
+                    <label class="switch">
+                        <input type="checkbox" id="break-start" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-row">
+                    <label for="break-end">Break Ends</label>
+
+                    <label class="switch">
+                        <input type="checkbox" id="break-end" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+            </div>
+
+            <p id="settings-message" role="status"></p>
+
+        </section>
+
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/notifications.js"></script>
+    <script src="js/settings.js"></script>
+
+</body>
+</html>

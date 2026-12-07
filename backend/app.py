@@ -80,7 +80,22 @@ def init_db():
                     CHECK (completed IN (0, 1)),
                 created_at TEXT NOT NULL
             );
-
+            CREATE TABLE IF NOT EXISTS notification_settings (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                sound_alerts INTEGER NOT NULL DEFAULT 1,
+                visual_alerts INTEGER NOT NULL DEFAULT 1,
+                focus_end INTEGER NOT NULL DEFAULT 1,
+                break_start INTEGER NOT NULL DEFAULT 1,
+                break_end INTEGER NOT NULL DEFAULT 1
+            );
+            CREATE TABLE IF NOT EXISTS focus_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                session_id TEXT NOT NULL,
+                duration_minutes INTEGER NOT NULL DEFAULT 25,
+                completed_at TEXT NOT NULL,
+                UNIQUE (user_id, session_id)
+            );
             """
         )
 
@@ -528,11 +543,140 @@ def complete_task(task_id):
 @app.get("/api/dashboard")
 @login_required
 def dashboard():
+    user_id = g.user["id"]
+
+    completed_tasks = db().execute(
+        """SELECT * FROM tasks
+        WHERE user_id = ? AND completed = 1
+        ORDER BY created_at DESC""",
+        (user_id,)
+    ).fetchall()
+
+    focus_stats = db().execute(
+        """SELECT COUNT(*) AS total_sessions,
+        COALESCE(SUM(duration_minutes), 0) AS total_minutes
+        FROM focus_sessions
+        WHERE user_id = ?""",
+        (user_id,)
+    ).fetchone()
+
     return jsonify({
-        "completed_tasks": [],
-        "focus_sessions": None,
-        "focus_time": None
+        "completed_tasks": [dict(task) for task in completed_tasks],
+        "focus_sessions": focus_stats["total_sessions"],
+        "focus_time": str(focus_stats["total_minutes"])
     })
+
+# ---------- notification settings ----------
+
+@app.get("/api/settings")
+@login_required
+def get_settings():
+    user_id = g.user["id"]
+    conn = db()
+
+    conn.execute(
+        "INSERT OR IGNORE INTO notification_settings (user_id) VALUES (?)",
+        (user_id,)
+    )
+    conn.commit()
+
+    settings = conn.execute(
+        "SELECT * FROM notification_settings WHERE user_id = ?",
+        (user_id,)
+    ).fetchone()
+
+    return jsonify({
+        "sound_alerts": bool(settings["sound_alerts"]),
+        "visual_alerts": bool(settings["visual_alerts"]),
+        "focus_end": bool(settings["focus_end"]),
+        "break_start": bool(settings["break_start"]),
+        "break_end": bool(settings["break_end"])
+    })
+
+
+@app.put("/api/settings")
+@login_required
+def update_settings():
+    user_id = g.user["id"]
+    data = request.get_json(silent=True)
+
+    fields = [
+        "sound_alerts",
+        "visual_alerts",
+        "focus_end",
+        "break_start",
+        "break_end"
+    ]
+
+    if not isinstance(data, dict):
+        return error("Invalid settings.")
+
+    for field in fields:
+        if field not in data or not isinstance(data[field], bool):
+            return error("Invalid notification preferences.")
+
+    conn = db()
+
+    conn.execute(
+        "INSERT OR IGNORE INTO notification_settings (user_id) VALUES (?)",
+        (user_id,)
+    )
+
+    conn.execute(
+        """UPDATE notification_settings
+        SET sound_alerts = ?, visual_alerts = ?,
+            focus_end = ?, break_start = ?, break_end = ?
+        WHERE user_id = ?""",
+        (
+            int(data["sound_alerts"]),
+            int(data["visual_alerts"]),
+            int(data["focus_end"]),
+            int(data["break_start"]),
+            int(data["break_end"]),
+            user_id
+        )
+    )
+
+    conn.commit()
+
+    return jsonify({"ok": True})
+
+# ---------- focus sessions ----------
+
+@app.post("/api/focus-sessions")
+@login_required
+def save_focus_session():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return error("Invalid focus session data.")
+
+    session_id = data.get("session_id")
+
+    if not isinstance(session_id, str) or not session_id.strip():
+        return error("Invalid session ID.")
+
+    if len(session_id) > 100:
+        return error("Session ID is too long.")
+
+    conn = db()
+
+    conn.execute(
+        """INSERT OR IGNORE INTO focus_sessions
+        (user_id, session_id, duration_minutes, completed_at)
+        VALUES (?, ?, ?, ?)""",
+        (
+            g.user["id"],
+            session_id,
+            25,
+            now().isoformat()
+        )
+    )
+
+    conn.commit()
+
+    return jsonify({"ok": True})
+
 
 @app.get("/")
 def index():
