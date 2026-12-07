@@ -65,13 +65,25 @@ Prerequisites: Python 3.9+ and a free [Resend](https://resend.com) API key (used
 
 ## Running the Tests
 
-The automated tests cover the user account API: registration, login, logout, profile updates, and the full password-reset flow. They use a temporary database and a fake email sender, so no real data or emails are affected.
+The project has three kinds of automated tests:
+
+- **Backend tests (pytest):** the user account API (registration, login, logout, profile updates, and the password-reset flow) and the task API. They use a temporary database and a fake email sender, so no real data or emails are affected.
+- **Timer tests (Node.js):** the Pomodoro timer rules (unit tests) and saving and restoring a timer session (integration tests). They run in Node.js, so no browser is needed.
+
+From the project root, run each part with these commands:
 
 ```bash
+# Backend tests
 cd backend
-pip install pytest
+pip install pytest==8.4.2
 pytest
+cd ..
+
+# Timer tests (needs Node.js 18 or newer)
+node --test frontend/tests/
 ```
+
+Note: `pytest==9.2.0` in `requirements.txt` needs Python 3.10 or newer. On Python 3.9, install `pytest==8.4.2` as shown above.
 
 ## Team Members and Roles
 
