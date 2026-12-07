@@ -18,7 +18,7 @@ import secrets
 from datetime import datetime, timedelta, timezone   # was: datetime, timezone
 BASE = Path(__file__).resolve().parent
 FRONTEND = BASE.parent / "frontend"
-DB_PATH = BASE / "focusflow.db"
+DB_PATH = "/tmp/focusflow.db"
 
 # Load environment variables
 load_dotenv(BASE / ".env")
